@@ -234,6 +234,48 @@
       .selector-panel, .button-row, .skip-link { display: none; }
       .section-card { border: 1px solid #999; break-inside: avoid; }
     }
+ .degree-guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #131516;
+  font-size: 0.95rem;
+}
+
+.degree-guide-table th,
+.degree-guide-table td {
+  border: 1px solid #131516;
+  padding: 0.5rem 0.65rem;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.degree-guide-table thead th {
+  background: #ffffff;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.degree-guide-table tbody th {
+  width: 30%;
+  background: #ffffff;
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.degree-guide-table tbody td {
+  background: #ffffff;
+}
+
+.guide-course-line + .guide-course-line {
+  margin-top: 0.25rem;
+}
+
+@media print {
+  .degree-guide-table {
+    font-size: 0.85rem;
+  }
+}
   </style>
 </head>
 <body>
@@ -361,7 +403,66 @@
       }
       return text;
     }
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
 
+function renderGeneralRequirements(requirements, collegeName) {
+  if (!Array.isArray(requirements) || requirements.length === 0) {
+    return `
+      <p>No general degree requirement information is currently
+      listed for this college. Consult the official transfer guide
+      and an LSA academic advisor.</p>
+    `;
+  }
+
+  const rowsHTML = requirements.map(item => {
+    const courseLines = String(item.courses ?? "")
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(Boolean);
+
+    const coursesHTML = courseLines.length
+      ? courseLines.map(line =>
+          `<div class="guide-course-line">${escapeHtml(line)}</div>`
+        ).join("")
+      : "No course information is currently listed.";
+
+    return `
+      <tr>
+        <th scope="row">${escapeHtml(item.requirement)}</th>
+        <td>${coursesHTML}</td>
+      </tr>
+    `;
+  }).join("");
+
+  return `
+    <div class="table-wrapper">
+      <table class="degree-guide-table">
+        <caption class="sr-only">
+          LSA degree requirements and
+          ${escapeHtml(collegeName)} course information
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">LSA Requirement</th>
+            <th scope="col">
+              ${escapeHtml(collegeName)} courses that fulfill
+              the requirement
+            </th>
+          </tr>
+        </thead>
+        <tbody>${rowsHTML}</tbody>
+      </table>
+    </div>
+  `;
+}
     function renderTransferPlan(collegeId, majorId) {
       const college = transferDatabase.colleges[collegeId];
       const major = transferDatabase.majors[majorId];
@@ -400,13 +501,10 @@
         `;
       }
 
-      const genReqs = college.generalRequirements || [];
-      const genRowsHTML = genReqs.map(item => `
-        <tr>
-          <th scope="row">${item.requirement}</th>
-          <td>${item.courses}</td>
-        </tr>
-      `).join("");
+      const generalRequirementsHTML = renderGeneralRequirements(
+  college.generalRequirements || [],
+  college.name
+);
 
       resultsContainer.innerHTML = `
         <div class="results-header">
@@ -420,21 +518,12 @@
           ${majorTableHTML}
         </article>
 
-        <article class="section-card" aria-labelledby="general-heading">
-          <h3 id="general-heading">2. LSA General Degree Requirements (${college.name})</h3>
-          <div class="table-wrapper">
-            <table>
-              <caption>General Degree &amp; Area Distribution Equivalencies</caption>
-              <thead>
-                <tr>
-                  <th scope="col">LSA Requirement</th>
-                  <th scope="col">Approved ${college.name} Courses</th>
-                </tr>
-              </thead>
-              <tbody>${genRowsHTML}</tbody>
-            </table>
-          </div>
-        </article>
+       <article class="section-card" aria-labelledby="general-heading">
+  <h3 id="general-heading">
+    2. LSA General Degree Requirements
+  </h3>
+  ${generalRequirementsHTML}
+</article>
       `;
 
       liveAnnouncer.textContent = `Displayed transfer plan for ${college.name} and ${major.name}.`;
