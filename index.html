@@ -155,6 +155,15 @@
       margin-bottom: 1.5rem;
     }
 
+    .note-box {
+      background-color: var(--um-info-bg);
+      border-left: 4px solid var(--um-arboretum);
+      padding: 0.85rem 1rem;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      margin: 0 0 1.1rem 0;
+      font-size: 0.95rem;
+    }
+
     .results-header {
       display: flex;
       justify-content: space-between;
@@ -181,12 +190,25 @@
       border-bottom: 1px solid var(--border-subtle);
       padding-bottom: 0.5rem;
     }
+    .section-card h4 {
+      margin: 1.35rem 0 0.35rem 0;
+      color: var(--um-blue);
+      font-size: 1.08rem;
+    }
+
+    .part-summary {
+      margin: 0 0 0.75rem 0;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+    }
 
     .table-wrapper { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.95rem; }
     caption { text-align: left; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-secondary); }
     th, td { text-align: left; padding: 0.75rem 0.85rem; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
     th { background-color: #f0f4f8; color: var(--um-blue); font-weight: 700; }
+
+    .req-col { width: 28%; min-width: 190px; }
 
     .badge-none {
       display: inline-block;
@@ -234,48 +256,6 @@
       .selector-panel, .button-row, .skip-link { display: none; }
       .section-card { border: 1px solid #999; break-inside: avoid; }
     }
- .degree-guide-table {
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid #131516;
-  font-size: 0.95rem;
-}
-
-.degree-guide-table th,
-.degree-guide-table td {
-  border: 1px solid #131516;
-  padding: 0.5rem 0.65rem;
-  vertical-align: top;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.degree-guide-table thead th {
-  background: #ffffff;
-  color: var(--text-primary);
-  font-weight: 700;
-}
-
-.degree-guide-table tbody th {
-  width: 30%;
-  background: #ffffff;
-  color: var(--text-primary);
-  font-weight: 700;
-}
-
-.degree-guide-table tbody td {
-  background: #ffffff;
-}
-
-.guide-course-line + .guide-course-line {
-  margin-top: 0.25rem;
-}
-
-@media print {
-  .degree-guide-table {
-    font-size: 0.85rem;
-  }
-}
   </style>
 </head>
 <body>
@@ -300,7 +280,7 @@
             <label for="college-select">1. Michigan Community College</label>
             <span id="college-hint" class="field-hint">Choose your current or previous institution</span>
             <select id="college-select" aria-describedby="college-hint" disabled>
-              <option value="">Loading colleges from Google Sheets...</option>
+              <option value="">Loading colleges...</option>
             </select>
           </div>
 
@@ -308,7 +288,7 @@
             <label for="major-select">2. Intended U-M LSA Major</label>
             <span id="major-hint" class="field-hint">Choose an LSA major</span>
             <select id="major-select" aria-describedby="major-hint" disabled>
-              <option value="">Loading majors from Google Sheets...</option>
+              <option value="">Loading majors...</option>
             </select>
           </div>
 
@@ -324,8 +304,8 @@
 
     <section id="results-container" aria-label="Transfer Plan Results" tabindex="-1">
       <div class="status-box">
-        <p><strong>Connecting to transfer database...</strong></p>
-        <p>Dropdowns will unlock automatically once your Google Sheets finish loading.</p>
+        <p><strong>Loading transfer database...</strong></p>
+        <p>Dropdowns will unlock automatically once your transfer data finishes loading.</p>
       </div>
     </section>
   </main>
@@ -339,7 +319,7 @@
   </footer>
 
   <script>
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbniPrVRNiHvWfirxsVM3P5bOXRbFvqPW0d4JtIpjZwktcpB7rWzctq5gz3ZXLiyCB/exec";
+    const DATA_URL = "./data.json";
 
     let transferDatabase = { colleges: {}, majors: {} };
 
@@ -353,7 +333,7 @@
 
     async function initDatabase() {
       try {
-        const response = await fetch(APPS_SCRIPT_URL, { redirect: "follow" });
+        const response = await fetch(DATA_URL);
         if (!response.ok) throw new Error(`HTTP error ${response.status}`);
         transferDatabase = await response.json();
 
@@ -375,7 +355,7 @@
         resultsContainer.innerHTML = `
           <div class="callout-warning" role="alert">
             <h3>Unable to Load Transfer Data</h3>
-            <p>Could not connect to the Google Sheets data feed. Verify that your Apps Script Web App URL is set to "Anyone" access and pasted accurately in index.html.</p>
+            <p>Could not load <code>data.json</code>. Verify that <code>data.json</code> is populated with valid JSON in your repository.</p>
           </div>
         `;
       }
@@ -403,66 +383,68 @@
       }
       return text;
     }
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[character]);
-}
 
-function renderGeneralRequirements(requirements, collegeName) {
-  if (!Array.isArray(requirements) || requirements.length === 0) {
-    return `
-      <p>No general degree requirement information is currently
-      listed for this college. Consult the official transfer guide
-      and an LSA academic advisor.</p>
-    `;
-  }
+    function classifyGeneralRequirement(reqTitle) {
+      const lower = reqTitle.toLowerCase();
+      if (
+        lower.includes("first year writing") ||
+        lower.includes("first-year writing") ||
+        lower.includes("fywr") ||
+        lower.includes("upper level writing") ||
+        lower.includes("upper-level writing") ||
+        lower.includes("ulwr") ||
+        lower.includes("race") ||
+        lower.includes("r&e") ||
+        lower.includes("(re)") ||
+        lower.includes("quantitative") ||
+        lower.includes("(qr)") ||
+        lower.includes("language")
+      ) {
+        return "skills";
+      }
+      if (
+        lower.includes("math") ||
+        lower.includes("symbolic") ||
+        lower.includes("msa") ||
+        lower.includes("creative") ||
+        lower.includes("(ce)") ||
+        lower.includes("interdisciplinary") ||
+        lower.includes("(id)") ||
+        lower.includes("part ii") ||
+        lower.includes("part 2")
+      ) {
+        return "part2";
+      }
+      return "part1";
+    }
 
-  const rowsHTML = requirements.map(item => {
-    const courseLines = String(item.courses ?? "")
-      .split(/\r?\n/)
-      .map(line => line.trim())
-      .filter(Boolean);
+    function buildRequirementTableHTML(rows, collegeName, captionText) {
+      if (!rows || rows.length === 0) {
+        return `<p>No specific ${collegeName} courses listed for this category.</p>`;
+      }
+      const rowsHTML = rows.map(item => `
+        <tr>
+          <th scope="row" class="req-col">${item.requirement}</th>
+          <td>${item.courses}</td>
+        </tr>
+      `).join("");
 
-    const coursesHTML = courseLines.length
-      ? courseLines.map(line =>
-          `<div class="guide-course-line">${escapeHtml(line)}</div>`
-        ).join("")
-      : "No course information is currently listed.";
+      return `
+        <div class="table-wrapper">
+          <table>
+            <caption class="sr-only">${captionText}</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="req-col">LSA Requirement</th>
+                <th scope="col">${collegeName} courses that fulfill the requirement</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHTML}</tbody>
+          </table>
+        </div>
+      `;
+    }
 
-    return `
-      <tr>
-        <th scope="row">${escapeHtml(item.requirement)}</th>
-        <td>${coursesHTML}</td>
-      </tr>
-    `;
-  }).join("");
-
-  return `
-    <div class="table-wrapper">
-      <table class="degree-guide-table">
-        <caption class="sr-only">
-          LSA degree requirements and
-          ${escapeHtml(collegeName)} course information
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">LSA Requirement</th>
-            <th scope="col">
-              ${escapeHtml(collegeName)} courses that fulfill
-              the requirement
-            </th>
-          </tr>
-        </thead>
-        <tbody>${rowsHTML}</tbody>
-      </table>
-    </div>
-  `;
-}
     function renderTransferPlan(collegeId, majorId) {
       const college = transferDatabase.colleges[collegeId];
       const major = transferDatabase.majors[majorId];
@@ -501,10 +483,30 @@ function renderGeneralRequirements(requirements, collegeName) {
         `;
       }
 
-      const generalRequirementsHTML = renderGeneralRequirements(
-  college.generalRequirements || [],
-  college.name
-);
+      const genReqs = college.generalRequirements || [];
+      const skillsRows = [];
+      const part1Rows = [];
+      const part2Rows = [];
+
+      genReqs.forEach(item => {
+        const bucket = classifyGeneralRequirement(item.requirement);
+        if (bucket === "skills") {
+          skillsRows.push(item);
+        } else if (bucket === "part2") {
+          part2Rows.push(item);
+        } else {
+          part1Rows.push(item);
+        }
+      });
+
+      const part2BlockHTML = part2Rows.length > 0 ? `
+        <h4>Part II</h4>
+        <p class="part-summary">Complete 9 additional credits from HU, NS, SS, Mathematical &amp; Symbolic Analysis (MSA), Creative Expression (CE), or Interdisciplinary (ID) courses.</p>
+        ${buildRequirementTableHTML(part2Rows, college.name, `Area Distribution Part II courses from ${college.name}`)}
+      ` : `
+        <h4>Part II</h4>
+        <p class="part-summary">Complete 9 additional credits from any approved Humanities (HU), Natural Science (NS), Social Science (SS), Mathematical &amp; Symbolic Analysis (MSA), Creative Expression (CE), or Interdisciplinary (ID) courses.</p>
+      `;
 
       resultsContainer.innerHTML = `
         <div class="results-header">
@@ -518,12 +520,27 @@ function renderGeneralRequirements(requirements, collegeName) {
           ${majorTableHTML}
         </article>
 
-       <article class="section-card" aria-labelledby="general-heading">
-  <h3 id="general-heading">
-    2. LSA General Degree Requirements
-  </h3>
-  ${generalRequirementsHTML}
-</article>
+        <article class="section-card" aria-labelledby="skills-heading">
+          <h3 id="skills-heading">Skills Requirements</h3>
+          <div class="note-box">
+            <strong>Note:</strong> Courses that fulfill ULWR, R&amp;E, and QR can also count toward distribution if approved and not from the department of your major (e.g., a course that counts for both QR and Natural Science).
+          </div>
+          ${buildRequirementTableHTML(skillsRows, college.name, `LSA Skills Requirements fulfilled by ${college.name}`)}
+        </article>
+
+        <article class="section-card" aria-labelledby="distribution-heading">
+          <h3 id="distribution-heading">Area Distribution Requirements</h3>
+          <p><strong>Total of 30 credits in two parts:</strong> Part I = 21 credits and Part II = 9 credits.</p>
+          <div class="note-box">
+            <strong>Note:</strong> Courses from the department of your major cannot count for distribution. If a course transfers into the department of your major (<strong>${major.name}</strong>), it cannot be used for distribution.
+          </div>
+
+          <h4>Part I</h4>
+          <p class="part-summary">Complete 7 credits in all 3 areas (HU, NS, SS) for a total of 21 credits.</p>
+          ${buildRequirementTableHTML(part1Rows, college.name, `Area Distribution Part I courses from ${college.name}`)}
+
+          ${part2BlockHTML}
+        </article>
       `;
 
       liveAnnouncer.textContent = `Displayed transfer plan for ${college.name} and ${major.name}.`;
