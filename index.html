@@ -376,14 +376,21 @@
           </div>
         `;
         liveAnnouncer.textContent = "Transfer database loaded. Select a community college and major.";
-      } catch (err) {
-        resultsContainer.innerHTML = `
-          <div class="callout-warning" role="alert">
-            <h3>Unable to Load Transfer Data</h3>
-            <p>Could not load <code>data.json</code>. Verify that <code>data.json</code> is populated with valid JSON in your repository.</p>
-          </div>
-        `;
-      }
+     } catch (err) {
+  console.error("Transfer database loading failed:", err);
+
+  resultsContainer.innerHTML = `
+    <div class="callout-warning" role="alert">
+      <h3>Unable to Load Transfer Data</h3>
+      <p id="data-load-error"></p>
+      <p>Check the Apps Script deployment, access settings,
+      and returned JSON structure.</p>
+    </div>
+  `;
+
+  document.getElementById("data-load-error").textContent =
+    err instanceof Error ? err.message : String(err);
+}
     }
 
     function populateDropdown(selectEl, itemsObj, defaultLabel) {
