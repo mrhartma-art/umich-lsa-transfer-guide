@@ -311,7 +311,7 @@
 
     async function initDatabase() {
       try {
-        const response = await fetch(APPS_SCRIPT_URL, { redirect: "follow" };
+        const response = await fetch(APPS_SCRIPT_URL, { redirect: "follow" });
         if (!response.ok) throw new Error(`HTTP error ${response.status}`);
         transferDatabase = await response.json();
 
