@@ -256,6 +256,31 @@
       .selector-panel, .button-row, .skip-link { display: none; }
       .section-card { border: 1px solid #999; break-inside: avoid; }
     }
+ .section-card h4 {
+  margin: 1.5rem 0 0.75rem;
+  color: var(--um-blue);
+  font-size: 1.1rem;
+}
+
+.section-card h5 {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--um-blue);
+  font-size: 1rem;
+}
+
+.degree-course-list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.degree-course-list li + li {
+  margin-top: 0.65rem;
+}
+
+.degree-equivalency {
+  margin-top: 0.15rem;
+  color: var(--text-secondary);
+}
   </style>
 </head>
 <body>
@@ -444,7 +469,278 @@
         </div>
       `;
     }
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
 
+function renderGeneralRequirements(records, collegeName) {
+  const data = Array.isArray(records) ? records : [];
+
+  // Labels not recognized here appear in an additional section,
+  // rather than being silently discarded.
+  const aliases = {
+    FYWR: [
+      "FYWR",
+      "First Year Writing",
+      "First Year Writing (FYWR)"
+    ],
+    ULWR: [
+      "ULWR",
+      "Upper Level Writing",
+      "Upper Level Writing (ULWR)"
+    ],
+    RE: [
+      "RE",
+      "Race & Ethnicity",
+      "Race and Ethnicity",
+      "Race & Ethnicity (RE)"
+    ],
+    QR: [
+      "QR",
+      "Quantitative Reasoning",
+      "Quantitative Reasoning (QR)"
+    ],
+    LANGUAGE: [
+      "Language",
+      "Foreign Language",
+      "LANG"
+    ],
+    HU: [
+      "HU",
+      "Humanities",
+      "Humanities (HU)"
+    ],
+    NS: [
+      "NS",
+      "Natural Science",
+      "Natural Science (NS)"
+    ],
+    SS: [
+      "SS",
+      "Social Science",
+      "Social Science (SS)"
+    ],
+    MSA: [
+      "MSA",
+      "Mathematical & Symbolic Analysis",
+      "Mathematical and Symbolic Analysis",
+      "Mathematical & Symbolic Analysis (MSA)"
+    ],
+    CE: [
+      "CE",
+      "Creative Expression",
+      "Creative Expression (CE)"
+    ],
+    ID: [
+      "ID",
+      "Interdisciplinary",
+      "Interdisciplinary (ID)"
+    ],
+    ELECTIVE: [
+      "Elective",
+      "Electives",
+      "Elective Credit"
+    ]
+  };
+
+  const normalize = value =>
+    String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+  const categoryLookup = new Map();
+
+  Object.entries(aliases).forEach(([category, labels]) => {
+    labels.forEach(label => {
+      categoryLookup.set(normalize(label), category);
+    });
+  });
+
+  const groups = {};
+  const otherGroups = new Map();
+
+data.forEach(record => {
+  const label = String(record.requirement ?? "").trim();
+  const category = categoryLookup.get(normalize(label));
+
+  if (category) {
+    if (!groups[category]) groups[category] = [];
+    groups[category].push(record);
+  } else {
+    const otherLabel = label || "Requirement not specified";
+
+    if (!otherGroups.has(otherLabel)) {
+      otherGroups.set(otherLabel, []);
+    }
+
+    otherGroups.get(otherLabel).push(record);
+  }
+});
+
+  function renderCourses(rows) {
+    if (!rows || rows.length === 0) {
+      return "<p>No information currently listed.</p>";
+    }
+
+    return `
+      <ul class="degree-course-list">
+        ${rows.map(record => {
+          const code = String(record.courseCode ?? "").trim();
+          const title = String(record.courseTitle ?? "").trim();
+          const subject = String(record.subject ?? "").trim();
+          const credits = String(record.credits ?? "").trim();
+          const equivalent =
+            String(record.umEquivalent ?? "").trim();
+
+          return `
+            <li>
+              <strong>${escapeHtml(code || subject || "Course")}</strong>
+              ${title ? ` — ${escapeHtml(title)}` : ""}
+              ${credits ? ` (${escapeHtml(credits)} credits)` : ""}
+              ${equivalent ? `
+                <div class="degree-equivalency">
+                  Transfers to U-M: ${escapeHtml(equivalent)}
+                </div>
+              ` : ""}
+            </li>
+          `;
+        }).join("")}
+      </ul>
+    `;
+  }
+
+  function courseRow(label, category) {
+    return `
+      <tr>
+        <th scope="row">${escapeHtml(label)}</th>
+        <td>${renderCourses(groups[category])}</td>
+      </tr>
+    `;
+  }
+
+  function staticRow(label, instruction) {
+    return `
+      <tr>
+        <th scope="row">${escapeHtml(label)}</th>
+        <td>${escapeHtml(instruction)}</td>
+      </tr>
+    `;
+  }
+
+  function table(caption, rowsHTML) {
+    return `
+      <div class="table-wrapper">
+        <table>
+          <caption>${escapeHtml(caption)}</caption>
+          <thead>
+            <tr>
+              <th scope="col">LSA Requirement</th>
+              <th scope="col">
+                ${escapeHtml(collegeName)} course information
+              </th>
+            </tr>
+          </thead>
+          <tbody>${rowsHTML}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  const skillsHTML = [
+    courseRow("First Year Writing (FYWR)", "FYWR"),
+    courseRow("Upper Level Writing (ULWR)", "ULWR"),
+    courseRow("Race & Ethnicity (RE)", "RE"),
+    courseRow("Quantitative Reasoning (QR)", "QR"),
+    courseRow("Language", "LANGUAGE")
+  ].join("");
+
+  const partIHTML = [
+    courseRow("Humanities (HU): 7 credits", "HU"),
+    courseRow("Natural Science (NS): 7 credits", "NS"),
+    courseRow("Social Science (SS): 7 credits", "SS")
+  ].join("");
+
+  const partIIHTML = [
+    staticRow(
+      "Humanities (HU)",
+      "Complete additional 3 credits from HU list in Part I"
+    ),
+    staticRow(
+      "Natural Science (NS)",
+      "Complete additional 3 credits from NS list in Part I"
+    ),
+    staticRow(
+      "Social Science (SS)",
+      "Complete additional 3 credits from SS list in Part I"
+    ),
+    courseRow("Mathematical & Symbolic Analysis (MSA)", "MSA"),
+    courseRow("Creative Expression (CE)", "CE"),
+    courseRow("Interdisciplinary (ID)", "ID")
+  ].join("");
+
+  const otherHTML = otherGroups.size
+    ? `
+      <h4>Additional Spreadsheet Categories</h4>
+      ${table(
+        "Additional requirement information",
+        Array.from(otherGroups, ([label, rows]) => `
+          <tr>
+            <th scope="row">${escapeHtml(label)}</th>
+            <td>${renderCourses(rows)}</td>
+          </tr>
+        `).join("")
+      )}
+    `
+    : "";
+
+  return `
+    <h4>Skills</h4>
+    ${table("Skills Requirements", skillsHTML)}
+
+    <h4>Area Distribution Requirements</h4>
+    <p>Total of 30 credits in two parts:
+    Part I = 21 credits and Part II = 9 credits.</p>
+
+    <p><strong>Note:</strong> Courses from the department of your
+    major cannot count for distribution. If a course transfers
+    into the department of your major, it cannot be used for
+    distribution.</p>
+
+    <h5>Part I</h5>
+    <p>Complete 7 credits in each of the three areas:
+    Humanities (HU), Natural Science (NS), and Social Science (SS),
+    for a total of 21 credits.</p>
+
+    <p>Up to 7 credits in each area can be transferred in.
+    If you transfer fewer than 7 credits in an area, you will
+    take the remainder after transferring.</p>
+
+    ${table("Area Distribution — Part I", partIHTML)}
+
+    <h5>Part II</h5>
+    <p>Complete 3 credits each in three of the following areas:
+    HU, NS, SS, Mathematical &amp; Symbolic Analysis (MSA),
+    Creative Expression (CE), or Interdisciplinary (ID),
+    for a total of 9 credits.</p>
+
+    ${table("Area Distribution — Part II", partIIHTML)}
+
+    <h4>Elective Credit</h4>
+    <p>The following courses are labeled as elective credit
+    in this college's spreadsheet.</p>
+
+    ${table(
+      "Elective Credit",
+      courseRow("Elective Credit", "ELECTIVE")
+    )}
+
+    ${otherHTML}
+  `;
+}
     function renderTransferPlan(collegeId, majorId) {
       const college = transferDatabase.colleges[collegeId];
       const major = transferDatabase.majors[majorId];
@@ -520,13 +816,12 @@
           ${majorTableHTML}
         </article>
 
-        <article class="section-card" aria-labelledby="skills-heading">
-          <h3 id="skills-heading">Skills Requirements</h3>
-          <div class="note-box">
-            <strong>Note:</strong> Courses that fulfill ULWR, R&amp;E, and QR can also count toward distribution if approved and not from the department of your major (e.g., a course that counts for both QR and Natural Science).
-          </div>
-          ${buildRequirementTableHTML(skillsRows, college.name, `LSA Skills Requirements fulfilled by ${college.name}`)}
-        </article>
+       <article class="section-card" aria-labelledby="general-heading">
+  <h3 id="general-heading">
+    2. LSA General Degree Requirements (${escapeHtml(college.name)})
+  </h3>
+  ${generalRequirementsHTML}
+</article>
 
         <article class="section-card" aria-labelledby="distribution-heading">
           <h3 id="distribution-heading">Area Distribution Requirements</h3>
